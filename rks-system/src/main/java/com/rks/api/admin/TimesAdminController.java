@@ -27,7 +27,10 @@ import java.util.UUID;
 @RequestMapping("/api/admin")
 public class TimesAdminController {
 
-    public record TimeRequest(@NotBlank String nome, @NotBlank String tag) {
+    public record TimeRequest(@NotBlank String nome, @NotBlank String tag, String corCampo, String corFigura, String figura) {
+        TimeService.Brasao brasao() {
+            return new TimeService.Brasao(corCampo, corFigura, figura);
+        }
     }
 
     public record JogadorRequest(@NotBlank String nick, @NotBlank String tag) {
@@ -57,7 +60,7 @@ public class TimesAdminController {
     @PostMapping("/teams")
     @ResponseStatus(HttpStatus.CREATED)
     public TimeService.Time criarTime(@Valid @RequestBody TimeRequest pedido) {
-        return times.criar(pedido.nome(), pedido.tag());
+        return times.criar(pedido.nome(), pedido.tag(), pedido.brasao());
     }
 
     @GetMapping("/teams/{id}")
@@ -67,7 +70,7 @@ public class TimesAdminController {
 
     @PutMapping("/teams/{id}")
     public TimeService.Time atualizarTime(@PathVariable UUID id, @Valid @RequestBody TimeRequest pedido) {
-        return times.atualizar(id, pedido.nome(), pedido.tag());
+        return times.atualizar(id, pedido.nome(), pedido.tag(), pedido.brasao());
     }
 
     @DeleteMapping("/teams/{id}")

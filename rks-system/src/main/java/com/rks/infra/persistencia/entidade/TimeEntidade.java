@@ -33,6 +33,16 @@ public class TimeEntidade {
     @Column(name = "logo_url")
     private String logoUrl;
 
+    /** Brasão: cores em #rrggbb e figura do escudo; nulos quando o Time não personalizou. */
+    @Column(name = "cor_campo")
+    private String corCampo;
+
+    @Column(name = "cor_figura")
+    private String corFigura;
+
+    @Column
+    private String figura;
+
     @Column(name = "criado_em", nullable = false)
     private Instant criadoEm = Instant.now();
 }

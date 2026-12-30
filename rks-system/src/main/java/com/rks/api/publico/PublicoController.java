@@ -100,6 +100,12 @@ public class PublicoController {
         return Resposta.agora(classificacao.tabela(id));
     }
 
+    /** Classificação rodada a rodada, para a corrida da página inicial. */
+    @GetMapping("/phases/{id}/standings/rounds")
+    public Resposta<List<ClassificacaoService.RodadaDaCorrida>> corrida(@PathVariable UUID id) {
+        return Resposta.agora(classificacao.corrida(id));
+    }
+
     @GetMapping("/championships/{id}/matches")
     public Resposta<List<PartidaService.Partida>> partidas(
             @PathVariable UUID id,

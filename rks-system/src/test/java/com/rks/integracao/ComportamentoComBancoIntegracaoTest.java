@@ -118,6 +118,7 @@ class ComportamentoComBancoIntegracaoTest {
     @Autowired PartidaService partidas;
     @Autowired IdempotenciaService idempotencia;
     @Autowired ImagemService imagens;
+    @Autowired com.rks.application.classificacao.ClassificacaoService classificacao;
 
     // ---- administradores e auditoria ----
 
@@ -258,7 +259,7 @@ class ComportamentoComBancoIntegracaoTest {
 
     @Test
     void aImagemEnviadaVoltaIgualDepoisDeDerrubarEReiniciarAAplicacao() throws Exception {
-        var time = times.criar("Time Imagem " + CONTADOR.incrementAndGet(), "IMG" + CONTADOR.get());
+        var time = times.criar("Time Imagem " + CONTADOR.incrementAndGet(), "IMG" + CONTADOR.get(), com.rks.application.times.TimeService.Brasao.PADRAO);
         imagens.enviarLogo(null, time.id(), png(300, 200));
         String url = times.buscar(time.id()).logoUrl();
         assertNotNull(url, "o Time precisa ter a URL pública do logo");
@@ -283,7 +284,7 @@ class ComportamentoComBancoIntegracaoTest {
 
     @Test
     void formatoInvalidoNaoDeixaReferenciaNemObjeto() {
-        var time = times.criar("Time Invalido " + CONTADOR.incrementAndGet(), "INV" + CONTADOR.get());
+        var time = times.criar("Time Invalido " + CONTADOR.incrementAndGet(), "INV" + CONTADOR.get(), com.rks.application.times.TimeService.Brasao.PADRAO);
         int objetosAntes = ARMAZENAMENTO.size();
 
         ErroDeRegra erro = assertThrows(ErroDeRegra.class,
@@ -292,6 +293,27 @@ class ComportamentoComBancoIntegracaoTest {
         assertEquals("IMAGEM_FORMATO_INVALIDO", erro.codigo());
         assertEquals(objetosAntes, ARMAZENAMENTO.size());
         assertEquals(null, times.buscar(time.id()).logoUrl());
+    }
+
+    // ---- brasão e corrida ----
+
+    @Test
+    void oBrasaoEGravadoEACorridaTrazUmaTabelaPorRodadaComResultado() {
+        var time = times.criar("Time Brasao " + CONTADOR.incrementAndGet(), "BRS" + CONTADOR.get(),
+                new TimeService.Brasao("#AA0000", "#ffffff", "CRUZ"));
+        var salvo = times.buscar(time.id());
+        assertEquals("#aa0000", salvo.corCampo());
+        assertEquals("CRUZ", salvo.figura());
+        assertThrows(ErroDeRegra.class, () -> times.atualizar(time.id(), salvo.nome(), salvo.tag(),
+                new TimeService.Brasao("vermelho", null, null)));
+
+        Cenario cenario = criarCenario(3);
+        UUID fase = campeonatos.buscar(cenario.campeonato()).faseId();
+        assertTrue(classificacao.corrida(fase).isEmpty(), "sem resultado não há rodada");
+        partidas.registrarWalkover(null, cenario.partida(), partidas.listarDoCampeonato(cenario.campeonato(), null, null, null).get(0).version(), true);
+        var rodadas = classificacao.corrida(fase);
+        assertEquals(1, rodadas.size());
+        assertEquals(classificacao.tabela(fase).linhas(), rodadas.get(0).linhas());
     }
 
     // ---- apoio ----
@@ -306,7 +328,7 @@ class ComportamentoComBancoIntegracaoTest {
         var campeonato = campeonatos.criar(null, temporada.id(), "Campeonato " + n, null, melhorDe, null, null);
         List<UUID> idsDosTimes = new ArrayList<>();
         for (String lado : List.of("A", "B")) {
-            var time = times.criar("Time " + lado + n, lado + n);
+            var time = times.criar("Time " + lado + n, lado + n, com.rks.application.times.TimeService.Brasao.PADRAO);
             List<ElencoService.MembroPedido> membros = new ArrayList<>();
             for (int i = 0; i < 3; i++) {
                 var jogador = jogadores.criar("J" + lado + i + "x" + n, "BR1");

@@ -12,14 +12,25 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 /** Gestão de Times (FR-4): tag única sem diferenciar maiúsculas; excluir é bloqueado com Partidas finalizadas. */
 @Service
 public class TimeService {
 
-    public record Time(UUID id, String nome, String tag, String logoUrl, Instant criadoEm) {
+    public record Time(UUID id, String nome, String tag, String logoUrl, String corCampo, String corFigura, String figura,
+                       Instant criadoEm) {
     }
+
+    /** Personalização do brasão; campo nulo volta ao desenho derivado do id. */
+    public record Brasao(String corCampo, String corFigura, String figura) {
+        public static final Brasao PADRAO = new Brasao(null, null, null);
+    }
+
+    private static final Pattern COR = Pattern.compile("#[0-9a-f]{6}");
+    private static final Set<String> FIGURAS = Set.of("BANDA", "ASNA", "ONDAS", "QUARTOS", "ASPA", "PALAS", "CRUZ", "LISA");
 
     private final TimeRepositorio times;
     private final ParticipacaoRepositorio participacoes;
@@ -42,16 +53,18 @@ public class TimeService {
     }
 
     @Transactional
-    public Time criar(String nome, String tag) {
+    public Time criar(String nome, String tag, Brasao brasao) {
         TimeEntidade t = new TimeEntidade();
         preencher(t, nome, tag);
+        aplicar(t, brasao);
         return paraDto(times.save(t));
     }
 
     @Transactional
-    public Time atualizar(UUID id, String nome, String tag) {
+    public Time atualizar(UUID id, String nome, String tag, Brasao brasao) {
         TimeEntidade t = obter(id);
         preencher(t, nome, tag);
+        aplicar(t, brasao);
         return paraDto(times.save(t));
     }
 
@@ -93,8 +106,35 @@ public class TimeService {
         t.setTagKey(chave);
     }
 
+    private void aplicar(TimeEntidade t, Brasao brasao) {
+        t.setCorCampo(cor(brasao.corCampo()));
+        t.setCorFigura(cor(brasao.corFigura()));
+        String figura = vazioParaNulo(brasao.figura());
+        if (figura != null && !FIGURAS.contains(figura)) {
+            throw ErroDeRegra.regra("FIGURA_INVALIDA", "Escolha uma das figuras do brasão.");
+        }
+        t.setFigura(figura);
+    }
+
+    private static String cor(String valor) {
+        String limpa = vazioParaNulo(valor);
+        if (limpa == null) {
+            return null;
+        }
+        limpa = limpa.toLowerCase(Locale.ROOT);
+        if (!COR.matcher(limpa).matches()) {
+            throw ErroDeRegra.regra("COR_INVALIDA", "Use uma cor no formato #rrggbb.");
+        }
+        return limpa;
+    }
+
+    private static String vazioParaNulo(String valor) {
+        return valor == null || valor.isBlank() ? null : valor.strip();
+    }
+
     /** O banco guarda só a chave do objeto; a tela recebe a URL pública (ou nada, e mostra o avatar de iniciais). */
     Time paraDto(TimeEntidade t) {
-        return new Time(t.getId(), t.getNome(), t.getTag(), armazenamento.publicUrl(t.getLogoUrl()), t.getCriadoEm());
+        return new Time(t.getId(), t.getNome(), t.getTag(), armazenamento.publicUrl(t.getLogoUrl()),
+                t.getCorCampo(), t.getCorFigura(), t.getFigura(), t.getCriadoEm());
     }
 }

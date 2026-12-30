@@ -60,6 +60,10 @@ public class ClassificacaoService {
                          List<EmpateAberto> empatesAbertos, int decisoesOrfas, Instant atualizadoEm) {
     }
 
+    /** A tabela como estava ao fim de uma rodada (só Partidas FINALIZADAS até ela). */
+    public record RodadaDaCorrida(int rodada, List<LinhaDaTabela> linhas) {
+    }
+
     public record Recalculo(boolean consistente, Tabela tabela) {
     }
 
@@ -91,6 +95,24 @@ public class ClassificacaoService {
     public Tabela tabela(UUID faseId) {
         FaseEntidade fase = fase(faseId);
         return montar(fase, calcular(fase));
+    }
+
+    /**
+     * Classificação ao fim de cada rodada que já tem resultado, pela mesma função da tabela atual: cada rodada é
+     * recalculada do zero sobre as Partidas até ela (nada é somado a uma tabela anterior).
+     */
+    @Transactional(readOnly = true)
+    public List<RodadaDaCorrida> corrida(UUID faseId) {
+        FaseEntidade fase = fase(faseId);
+        List<UUID> participantes = participantes(fase);
+        List<PartidaResultado> resultados = resultados(fase);
+        RegrasClassificacao regras = campeonatos.regras(fase.getCampeonatoId());
+        List<DecisaoManual> manuais = decisoesManuais(fase);
+        return resultados.stream().map(PartidaResultado::rodada).distinct().sorted().map(rodada -> {
+            List<PartidaResultado> ate = resultados.stream().filter(p -> p.rodada() <= rodada).toList();
+            Classificacao c = Standings.compute(participantes, ate, regras, manuais);
+            return new RodadaDaCorrida(rodada, montar(fase, c).linhas());
+        }).toList();
     }
 
     /** Posição manual para um empate que nenhum critério resolve; vale só para o conjunto exato de empatados. */
